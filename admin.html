@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Админ-панель | APEX DETAILING</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0b0b0d; --surface: #141417; --line: #2a2a32; --text: #f3f3f5; --accent: #d8a04b; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Manrope', sans-serif; padding: 40px 20px; display: flex; justify-content: center; }
+  .container { width: 100%; max-width: 900px; }
+  
+  #loginScreen { text-align: center; margin-top: 100px; max-width: 300px; margin-left: auto; margin-right: auto; }
+  #loginScreen input { width: 100%; padding: 15px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: #fff; margin-bottom: 15px; font-size: 16px; text-align: center; outline: none; }
+  #loginScreen input:focus { border-color: var(--accent); }
+  .btn-login { background: var(--accent); color: #000; padding: 15px; border-radius: 8px; border: none; font-weight: 700; font-size: 16px; cursor: pointer; width: 100%; transition: 0.2s; }
+  .btn-login:hover { opacity: 0.9; }
+  .btn-login:disabled { opacity: 0.5; cursor: wait; }
+
+  #adminPanel { display: none; }
+  .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+  .logout-btn { background: transparent; color: #e05a4a; border: 1px solid #e05a4a; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  .table-wrap { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; text-align: left; min-width: 600px; }
+  th, td { padding: 16px; border-bottom: 1px solid var(--line); }
+  th { color: #9a9aa6; font-size: 13px; text-transform: uppercase; }
+  td { font-size: 15px; }
+  .actions { display: flex; gap: 8px; }
+  .btn-sm { padding: 6px 12px; border-radius: 6px; border: none; cursor: pointer; font-weight: 600; font-size: 13px; }
+  .btn-cancel { background: rgba(224,90,74,0.15); color: #f2a79e; border: 1px solid rgba(224,90,74,0.3); }
+  .btn-reschedule { background: rgba(216,160,75,0.15); color: #f2c97e; border: 1px solid rgba(216,160,75,0.3); }
+  
+  .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(5px); align-items: center; justify-content: center; z-index: 100; }
+  .modal.show { display: flex; }
+  .modal-content { background: var(--surface); padding: 30px; border-radius: 16px; width: 100%; max-width: 400px; border: 1px solid var(--line); }
+  .modal h3 { margin-bottom: 20px; }
+  .input-group { margin-bottom: 15px; }
+  .input-group label { display: block; font-size: 13px; color: #9a9aa6; margin-bottom: 5px; }
+  .input-group input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--line); background: #0b0b0d; color: #fff; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+  .btn-save { background: var(--accent); color: #000; border: none; padding: 12px; border-radius: 8px; font-weight: 700; flex: 1; cursor: pointer; }
+  .btn-close { background: transparent; color: #fff; border: 1px solid var(--line); padding: 12px; border-radius: 8px; flex: 1; cursor: pointer; }
+  
+  .error { color: #f2a79e; margin-bottom: 15px; font-size: 14px; display: none; text-align: center; }
+  .error.show { display: block; }
+  .empty { text-align: center; padding: 40px; color: #9a9aa6; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div id="loginScreen">
+    <h1 style="margin-bottom: 20px;">Вход в админку</h1>
+    <p style="color: #9a9aa6; margin-bottom: 20px; font-size: 14px;">Введите пароль администратора</p>
+    <input type="password" id="passInput" placeholder="Пароль" onkeypress="if(event.key === 'Enter') login()">
+    <button onclick="login()" class="btn-login" id="loginBtn">Войти</button>
+    <p id="loginError" class="error">Неверный пароль</p>
+  </div>
+
+  <div id="adminPanel">
+    <div class="header">
+      <h2>Управление записями</h2>
+      <button id="logoutBtn" class="logout-btn" onclick="logout()">Выйти</button>
+    </div>
+    
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Дата / Время</th>
+            <th>Клиент</th>
+            <th>Услуга / Класс</th>
+            <th>Действия</th>
+          </tr>
+        </thead>
+        <tbody id="bookingsTable">
+          <tr><td colspan="4" class="empty">Загрузка данных...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div id="rescheduleModal" class="modal">
+  <div class="modal-content">
+    <h3>Перенести запись</h3>
+    <div id="modalError" class="error"></div>
+    <div class="input-group">
+      <label>Новая дата (ГГГГ-ММ-ДД)</label>
+      <input type="date" id="newDate">
+    </div>
+    <div class="input-group">
+      <label>Новое время (ЧЧ:ММ)</label>
+      <input type="time" id="newTime">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-close" onclick="closeModal()">Отмена</button>
+      <button class="btn-save" id="saveReschedule">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const SHEET_URL = 'https://script.google.com/macros/s/AKfycbyZoumxmKrfXOnvh1diAic2QAG7S1poGwlhtcupPT4JGUP4JJgW9cOO9zm6aolMRtgj/exec';
+
+  const loginScreen = document.getElementById('loginScreen');
+  const adminPanel = document.getElementById('adminPanel');
+  const loginError = document.getElementById('loginError');
+  const bookingsTable = document.getElementById('bookingsTable');
+  const loginBtn = document.getElementById('loginBtn');
+
+  if (sessionStorage.getItem('adminLoggedIn') === 'true') {
+    loginScreen.style.display = 'none';
+    adminPanel.style.display = 'block';
+    loadBookings();
+  }
+
+  // НОВАЯ ФУНКЦИЯ ВХОДА (отправляет пароль в Google)
+  async function login() {
+    const pass = document.getElementById('passInput').value;
+    if (!pass) return;
+
+    loginBtn.disabled = true;
+    loginBtn.textContent = 'Проверка...';
+    loginError.classList.remove('show');
+
+    try {
+      const res = await fetch(SHEET_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ action: "login", password: pass })
+      });
+      const json = await res.json();
+      
+      if (json.status === 'success') {
+        sessionStorage.setItem('adminLoggedIn', 'true');
+        loginScreen.style.display = 'none';
+        adminPanel.style.display = 'block';
+        loadBookings();
+      } else {
+        loginError.textContent = json.message || "Неверный пароль";
+        loginError.classList.add('show');
+      }
+    } catch (e) {
+      loginError.textContent = "Ошибка соединения с сервером";
+      loginError.classList.add('show');
+    } finally {
+      loginBtn.disabled = false;
+      loginBtn.textContent = 'Войти';
+    }
+  }
+
+  function logout() {
+    sessionStorage.removeItem('adminLoggedIn');
+    location.reload();
+  }
+
+  // ... (ОСТАЛЬНОЙ КОД ДЛЯ ЗАГРУЗКИ, ОТМЕНЫ И ПЕРЕНОСА ОСТАЕТСЯ БЕЗ ИЗМЕНЕНИЙ) ...
+  let currentRescheduleRow = null;
+
+  async function loadBookings() {
+    bookingsTable.innerHTML = '<tr><td colspan="4" class="empty">Загрузка данных...</td></tr>';
+    try {
+      const res = await fetch(SHEET_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ action: "getBookings" })
+      });
+      const json = await res.json();
+      
+      if (json.status === 'success' && json.bookings.length > 0) {
+        json.bookings.sort((a, b) => new Date(a.date + 'T' + a.time) - new Date(b.date + 'T' + b.time));
+        bookingsTable.innerHTML = json.bookings.map(b => `
+          <tr>
+            <td><b>${b.date}</b><br>в ${b.time}</td>
+            <td><b>${b.name}</b><br><a href="tel:${b.phone}" style="color:#d8a04b">${b.phone}</a></td>
+            <td>${b.service}<br><span style="color:#9a9aa6; font-size:13px">${b.carClass}</span></td>
+            <td>
+              <div class="actions">
+                <button class="btn-sm btn-reschedule" onclick="openModal(${b.rowIndex}, '${b.date}', '${b.time}')">Перенести</button>
+                <button class="btn-sm btn-cancel" onclick="cancelBooking(${b.rowIndex})">Отменить</button>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      } else {
+        bookingsTable.innerHTML = '<tr><td colspan="4" class="empty">Нет активных записей</td></tr>';
+      }
+    } catch (e) {
+      bookingsTable.innerHTML = '<tr><td colspan="4" class="empty" style="color:#e05a4a">Ошибка загрузки</td></tr>';
+    }
+  }
+
+  window.cancelBooking = async (rowIndex) => {
+    if (!confirm("Вы уверены, что хотите отменить эту запись?")) return;
+    try {
+      await fetch(SHEET_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ action: "cancel", rowIndex: rowIndex })
+      });
+      loadBookings();
+    } catch (e) { alert("Ошибка при отмене"); }
+  };
+
+  const modal = document.getElementById('rescheduleModal');
+  window.openModal = (rowIndex, date, time) => {
+    currentRescheduleRow = rowIndex;
+    document.getElementById('newDate').value = date;
+    document.getElementById('newTime').value = time;
+    document.getElementById('modalError').classList.remove('show');
+    modal.classList.add('show');
+  };
+
+  window.closeModal = () => modal.classList.remove('show');
+
+  document.getElementById('saveReschedule').addEventListener('click', async () => {
+    const newDate = document.getElementById('newDate').value;
+    const newTime = document.getElementById('newTime').value;
+    if (!newDate || !newTime) return;
+
+    const btn = document.getElementById('saveReschedule');
+    btn.textContent = 'Сохранение...';
+    
+    try {
+      const res = await fetch(SHEET_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ action: "reschedule", rowIndex: currentRescheduleRow, newDate: newDate, newTime: newTime })
+      });
+      const json = await res.json();
+      
+      if (json.status === 'error') {
+        document.getElementById('modalError').textContent = json.message;
+        document.getElementById('modalError').classList.add('show');
+      } else {
+        closeModal();
+        loadBookings();
+      }
+    } catch (e) {
+      document.getElementById('modalError').textContent = "Ошибка соединения";
+      document.getElementById('modalError').classList.add('show');
+    } finally {
+      btn.textContent = 'Сохранить';
+    }
+  });
+</script>
+</body>
+</html>
