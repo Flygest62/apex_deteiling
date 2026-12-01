@@ -98,10 +98,9 @@ h2{font-size:clamp(27px,3.6vw,42px);line-height:1.14;font-weight:800;letter-spac
 .ba{position:relative;aspect-ratio:4/3;overflow:hidden;--p:50%;user-select:none;touch-action:pan-y}
 .ba .layer{position:absolute;inset:0;display:grid;place-items:center;background:#111114}
 .ba .layer svg{width:92%}
+.ba .layer{position:absolute;inset:0;background:#111114}
+.ba .layer img{width:100%;height:100%;object-fit:cover}
 .ba-before{clip-path:inset(0 calc(100% - var(--p)) 0 0);z-index:2}
-.ba-before svg{filter:grayscale(.9) brightness(.62) contrast(.92)}
-.ba-after svg{filter:saturate(1.15) brightness(1.08)}
-.ba-before::after{content:"";position:absolute;inset:0;background:radial-gradient(80% 60% at 40% 60%,rgba(120,110,95,.35),transparent 70%);mix-blend-mode:overlay;pointer-events:none}
 .ba-line{position:absolute;top:0;bottom:0;left:var(--p);width:2px;z-index:4;background:var(--accent);transform:translateX(-1px);pointer-events:none;box-shadow:0 0 14px rgba(216,160,75,.7)}
 .ba-knob{position:absolute;top:50%;left:var(--p);z-index:5;transform:translate(-50%,-50%);width:42px;height:42px;border-radius:50%;pointer-events:none;background:rgba(11,11,13,.85);border:2px solid var(--accent);display:grid;place-items:center;color:var(--accent);font-size:13px;font-weight:800;box-shadow:0 6px 20px rgba(0,0,0,.6)}
 .ba-range{position:absolute;inset:0;width:100%;height:100%;margin:0;z-index:6;opacity:0;cursor:ew-resize;-webkit-appearance:none;appearance:none;background:transparent}
@@ -450,9 +449,24 @@ const SERVICES = [
 ];
 
 const WORKS = [
-  { car:'BMW X5', service:'Керамика + полировка' },
-  { car:'Toyota Camry', service:'Химчистка салона' },
-  { car:'Mercedes GLE', service:'Антигравийная плёнка' }
+  { 
+    car: 'Toyoto Harier', 
+    service: 'Полировка фар',
+    before: 'images/harier.jpg',
+    after: 'images/harier-after.jpg'
+  },
+  { 
+    car: 'Toyota Camry', 
+    service: 'Химчистка салона',
+    before: 'images/camry.jpg',
+    after: 'images/camry-after.jpg'
+  },
+  { 
+    car: 'Mercedes GLE', 
+    service: 'Антигравийная плёнка',
+    before: 'img/gle-before.jpg',
+    after: 'img/gle-after.jpg'
+  }
 ];
 
 const CAR_SVG = `
@@ -508,8 +522,8 @@ document.querySelectorAll('.chip').forEach(chip => {
 document.getElementById('worksGrid').innerHTML = WORKS.map(w => `
   <article class="work reveal">
     <div class="ba">
-      <div class="layer ba-after">${CAR_SVG}</div>
-      <div class="layer ba-before">${CAR_SVG}</div>
+      <div class="layer ba-after"><img src="${w.after}" alt="${w.car} после" loading="lazy"></div>
+      <div class="layer ba-before"><img src="${w.before}" alt="${w.car} до" loading="lazy"></div>
       <div class="ba-line"></div>
       <div class="ba-knob">⇆</div>
       <span class="ba-tag l">ДО</span>
